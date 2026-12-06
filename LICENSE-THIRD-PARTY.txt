@@ -1,0 +1,26 @@
+Chess piece artwork
+===================
+
+The SVG files in public/pieces/cburnett are by Colin M. L. Burnett.
+The SVG files in public/pieces/merida are by Armando Hernandez Marroquin.
+Both sets are distributed under the GNU General Public License, version 2
+or (at your option) any later version. A copy of GPL version 2 is included
+at public/pieces/GPL-2.0.txt. The SVG files are unmodified.
+
+Source: https://github.com/lichess-org/lila/tree/master/public/piece
+Upstream authors and license information:
+https://github.com/lichess-org/lila/blob/master/COPYING.md
+
+Chessground
+===========
+
+Chessground is developed by the Lichess team and is licensed under the GNU
+General Public License, version 3 or later. Its license text is included at
+public/pieces/GPL-3.0.txt. Source: https://github.com/lichess-org/chessground
+
+Catalog replay
+==============
+
+chessops is developed by Niklas Fiekas and is licensed under the GNU General
+Public License, version 3 or later. It is used to validate catalog generation.
+License text: public/pieces/GPL-3.0.txt. Source: https://github.com/niklasf/chessops

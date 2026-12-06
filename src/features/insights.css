@@ -1,0 +1,39 @@
+/* Hallmark · shape: app screen · redesign: full · scope: Insights · v2.0.0 */
+/* Hallmark · pre-emit critique: retain the established product palette and prioritize readable evidence */
+.insights { min-width: 0; max-width: 72rem; margin-inline: auto; padding: clamp(0rem, 1vw, .75rem); line-height: 1.5; }
+.insights-heading { margin-bottom: 1rem; }
+.insights-heading h1 { margin: 0 0 .35rem; font-size: clamp(1.8rem, 4vw, 2.5rem); }
+.insights-heading p, .insights-section > p, .insights-panel > p { color: var(--muted); }
+.insights-heading p { margin: 0; }
+.insights-section { min-width: 0; margin-block: 2rem; }
+.insights-section > h2 { margin: 0 0 .35rem; font-size: 1.45rem; }
+.insights-panel { min-width: 0; border-top: 1px solid var(--line); padding: 1rem 0; }
+.insights-panel h3 { margin: 0 0 .25rem; font-size: 1.3rem; }
+.insights-panel h3, .insights p, .insights summary, .insights dd { min-width: 0; overflow-wrap: anywhere; }
+.insights-panel > p { margin: .35rem 0 .75rem; }
+.insights-cycle-list { border-bottom: 1px solid var(--line); }
+.insights-cycle, .insights-test { min-width: 0; border-top: 1px solid var(--line); padding: 1rem 0; }
+.insights-cycle h4, .insights-test h4 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.insights-cycle h4 span { color: var(--muted); font-size: .9rem; font-weight: 400; margin-left: .5rem; }
+.insights-summary, .insights-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem 1rem; margin: .75rem 0; }
+.insights-summary > div, .insights-metrics > div { min-width: 0; }
+.insights-summary dt, .insights-metrics dt { color: var(--muted); font-size: .9rem; }
+.insights-summary dd, .insights-metrics dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.insights details { min-width: 0; }
+.insights summary { display: flex; align-items: center; min-height: 44px; width: fit-content; max-width: 100%; cursor: pointer; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+.insights summary::after { content: '+'; flex: none; margin-left: .6rem; }
+.insights details[open] > summary::after { content: '−'; }
+.insights-evidence { border-top: 1px solid var(--line); }
+.insights-scroll { min-width: 0; max-width: 100%; overflow-x: auto; margin-block: .75rem; }
+.insights table { border-collapse: collapse; width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
+.insights caption { text-align: left; font-weight: 700; margin-block: .4rem; }
+.insights th, .insights td { border-bottom: 1px solid var(--line); padding: .6rem; vertical-align: top; }
+.insights th { white-space: nowrap; }
+.insights td { min-width: 6rem; }
+.insights button { min-height: 44px; min-width: 44px; }
+.insights a { display: inline-block; padding-block: .65rem; }
+.insights :is(a, button, summary, .insights-scroll):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .insights-section { margin-block: 1.5rem; }
+  .insights-summary, .insights-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

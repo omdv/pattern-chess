@@ -1,0 +1,32 @@
+/* Hallmark · shape: app screen · redesign: full · scope: Catalog · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H4 E4 S4 R4 V3 · weakest: P, retain the existing My Sets palette */
+.catalog-browser { min-width: 0; max-width: 72rem; margin-inline: auto; padding: clamp(0rem, 1vw, .75rem); }
+.catalog-browser-heading { margin-bottom: 2rem; }
+.catalog-browser-heading h1 { margin: 0 0 .35rem; font-size: clamp(1.8rem, 4vw, 2.5rem); }
+.catalog-browser-heading p, .catalog-overview > div > p { margin: 0; color: var(--muted); }
+.catalog-overview h2 { margin: 0 0 .35rem; font-size: 1.45rem; }
+.catalog-overview > div > p span { margin-left: .75rem; }
+.catalog-information { min-width: 0; }
+.catalog-information summary { display: flex; align-items: center; min-height: 44px; width: fit-content; cursor: pointer; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+.catalog-information summary::after { content: '+'; margin-left: .6rem; }
+.catalog-information[open] summary::after { content: '−'; }
+.catalog-information summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.catalog-information p { overflow-wrap: anywhere; }
+.catalog-information h3 { margin: 1rem 0 .35rem; }
+.catalog-information .catalog-counts li { min-width: 0; align-items: baseline; }
+.catalog-information .catalog-counts li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.catalog-information .catalog-counts li span:last-child { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.catalog-pack-list { border-top: 1px solid var(--line); }
+.catalog-pack { padding: 1rem 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.catalog-pack-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.catalog-pack-top > div { min-width: 0; }
+.catalog-pack h3 { font-size: 1.3rem; margin: 0 0 .15rem; }
+.catalog-pack-top p, .catalog-pack-status { margin: 0; color: var(--muted); font-size: .9rem; }
+.catalog-pack-top p span, .catalog-pack-status span { margin-left: .75rem; }
+.catalog-pack-status { display: flex; flex-wrap: wrap; gap: .15rem .75rem; margin-top: .5rem; }
+.catalog-pack-status span { margin-left: 0; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .catalog-browser-heading { margin-bottom: 1.5rem; }
+  .catalog-pack-top { gap: .5rem; }
+  .catalog-pack-top .button { flex-shrink: 0; }
+}

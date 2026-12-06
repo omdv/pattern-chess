@@ -1,0 +1,37 @@
+/* Hallmark · shape: app screen · redesign: full · scope: My Sets · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H4 E4 S4 R4 V3 · weakest: P, preserve the existing product palette rather than invent a brand */
+.sets-layout { align-items: start; }
+.sets-main { padding: clamp(1rem, 3vw, 2rem); }
+.sets-heading { margin-bottom: 2rem; }
+.sets-heading h1 { margin: 0 0 .35rem; font-size: clamp(1.8rem, 4vw, 2.5rem); }
+.sets-heading p { margin: 0; color: var(--muted); }
+.sets-section-title { font-size: 1.25rem; margin: 0 0 .5rem; }
+.saved-sets { border-top: 3px solid var(--accent); padding-top: 1rem; margin-bottom: 2.5rem; }
+.saved-empty { color: var(--muted); margin: .5rem 0 0; }
+.sets-main .set-list { margin-bottom: 0; }
+.sets-main .set-list li { padding-block: 1rem; }
+.sets-main .set-list strong { font-size: 1.2rem; overflow-wrap: anywhere; }
+.sets-main .set-list small { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .8rem; margin-top: .25rem; }
+.sets-main .set-list li { flex-wrap: wrap; gap: .75rem; }
+.sets-main .set-reset { position: relative; min-width: 0; min-height: 0; border: 0; padding: 0; background: transparent; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.set-reset::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+.set-reset:hover:not(:disabled) { color: var(--ink); }
+.set-reset:active:not(:disabled) { color: var(--accent); }
+.set-reset:disabled { cursor: not-allowed; opacity: .55; }
+.sets-custom { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 1.5rem; }
+.sets-custom > span { width: 100%; font-weight: 700; margin-bottom: .25rem; }
+.sets-custom a { display: inline-flex; align-items: center; text-decoration: none; }
+.sets-test h2 { margin-bottom: .5rem; }
+.sets-test > p { margin: 0 0 1.5rem; }
+.sets-test .stack, .sets-test .field { min-width: 0; }
+.sets-test select, .sets-test input { min-width: 0; max-width: 100%; }
+@media (max-width: 700px) {
+  .sets-heading { margin-bottom: 1.5rem; }
+  .sets-custom a { width: 100%; justify-content: center; }
+}
+.set-creator { display: grid; gap: .75rem; }
+.set-creator h2, .set-creator p { margin: 0; }
+.set-creator form { display: grid; gap: .75rem; justify-items: start; }
+.set-creator-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; width: 100%; }
+.set-creator-fields label { display: grid; gap: .25rem; min-width: 0; }
+.set-creator-fields input { width: 100%; min-width: 0; }

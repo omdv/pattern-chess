@@ -1,0 +1,36 @@
+{
+  "name": "pattern-chess",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "tsx --test src/domain/*.test.ts src/data/*.test.ts",
+    "preview": "vite preview --host 127.0.0.1",
+    "catalog": "node --max-old-space-size=8192 --import tsx scripts/catalog.ts",
+    "prepare-sets": "node --max-old-space-size=8192 --import tsx scripts/prepared.ts"
+  },
+  "dependencies": {
+    "@lichess-org/chessground": "10.1.1",
+    "chess.js": "1.4.0",
+    "idb": "8.0.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "22.15.30",
+    "@types/react": "18.3.23",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.4.1",
+    "chessops": "0.15.0",
+    "fake-indexeddb": "6.2.4",
+    "jsdom": "^31.0.1",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3",
+    "vite": "6.3.5",
+    "vite-plugin-pwa": "1.0.0"
+  }
+}

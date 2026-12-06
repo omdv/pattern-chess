@@ -1,0 +1,17 @@
+.catalog-view { display: grid; gap: .8rem; max-width: 72rem; margin: 0 auto; }
+.catalog-view .catalog-builder-controls { display: grid; gap: .8rem; }
+.catalog-view h1, .catalog-view h2, .catalog-view h3, .catalog-view p { margin: 0; }
+.catalog-view details, .catalog-card, .catalog-view fieldset { border: 1px solid currentColor; border-radius: .5rem; padding: .8rem; min-width: 0; }
+.catalog-view details > * + *, .catalog-card > * + * { margin-top: .65rem; }
+.catalog-view summary { cursor: pointer; font-weight: 600; }
+.catalog-grid, .catalog-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.catalog-grid label { display: grid; gap: .25rem; }
+.catalog-grid input { min-width: 0; width: 100%; box-sizing: border-box; }
+.catalog-options { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.catalog-options label { white-space: nowrap; }
+.catalog-counts { padding: 0; list-style: none; display: grid; gap: .25rem; }
+.catalog-counts li { display: flex; justify-content: space-between; gap: 1rem; }
+.catalog-hash { overflow-wrap: anywhere; }
+.catalog-table-wrap { overflow-x: auto; }
+.catalog-view table { border-collapse: collapse; text-align: left; width: 100%; }
+.catalog-view th, .catalog-view td { border-bottom: 1px solid currentColor; padding: .4rem; vertical-align: top; }

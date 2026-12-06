@@ -1,0 +1,105 @@
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /pattern-chess/
+      - name: Validate published catalog and size
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readFile, readdir, stat } from 'node:fs/promises';
+          import { join } from 'node:path';
+          const root = 'dist';
+          async function walk(dir) {
+            let total = 0;
+            for (const entry of await readdir(dir, { withFileTypes: true })) {
+              const path = join(dir, entry.name);
+              if (entry.isSymbolicLink()) throw new Error(`Symlink in published site: ${path}`);
+              if (/^(woodpecker-chess|woodpecker-trainer)$/.test(entry.name) || /\.(zst|csv|zip|tar|gz)$/i.test(entry.name)) throw new Error(`Raw archive or reference repository in published site: ${path}`);
+              total += entry.isDirectory() ? await walk(path) : (await stat(path)).size;
+            }
+            return total;
+          }
+          const bytes = await walk(root);
+          if (bytes > 1_000_000_000) throw new Error(`Published site exceeds 1 GB: ${bytes} bytes`);
+          const catalog = join(root, 'catalog');
+          const manifest = JSON.parse(await readFile(join(catalog, 'manifest.json'), 'utf8'));
+          if (!Array.isArray(manifest.packs) || !Number.isSafeInteger(manifest.count)) throw new Error('Invalid catalog manifest');
+          let count = 0;
+          const names = new Set();
+          for (const pack of manifest.packs) {
+            if (typeof pack.file !== 'string' || !/^[a-f0-9]{64}\.json$/.test(pack.file) || pack.file !== `${pack.sha256}.json` || names.has(pack.file) || !Number.isSafeInteger(pack.count) || pack.count < 1) throw new Error('Invalid catalog pack metadata');
+            names.add(pack.file);
+            const data = await readFile(join(catalog, pack.file));
+            if (data.length !== pack.bytes || data.length > 2 * 1024 * 1024 || createHash('sha256').update(data).digest('hex') !== pack.sha256) throw new Error(`Invalid pack size or checksum: ${pack.file}`);
+            const puzzles = JSON.parse(data.toString('utf8'));
+            if (!Array.isArray(puzzles) || puzzles.length !== pack.count) throw new Error(`Invalid pack count: ${pack.file}`);
+            count += pack.count;
+          }
+          if (count !== manifest.count) throw new Error('Catalog count mismatch');
+          const preparedRoot = join(root, 'prepared');
+          const prepared = JSON.parse(await readFile(join(preparedRoot, 'index.json'), 'utf8'));
+          const ranges = [[600, 999], [1000, 1399], [1400, 1799], [1800, 2199], [2200, 2600]];
+          if (!Array.isArray(prepared.sets) || prepared.sets.length !== ranges.length || prepared.catalogVersion !== manifest.version) throw new Error('Invalid prepared-set index');
+          async function preparedPack(pack) {
+            if (typeof pack.file !== 'string' || !/^[a-f0-9]{64}\.json$/.test(pack.file) || pack.file !== `${pack.sha256}.json` || pack.id !== pack.sha256) throw new Error('Invalid prepared pack identity');
+            const data = await readFile(join(preparedRoot, pack.file));
+            if (data.length !== pack.bytes || data.length > 2 * 1024 * 1024 || createHash('sha256').update(data).digest('hex') !== pack.sha256) throw new Error(`Invalid prepared pack: ${pack.file}`);
+            const puzzles = JSON.parse(data.toString('utf8'));
+            if (!Array.isArray(puzzles) || puzzles.length !== pack.count) throw new Error(`Invalid prepared pack count: ${pack.file}`);
+            return puzzles;
+          }
+          const preparedIds = new Set(), trainingIds = new Set(), trainingPositions = new Set();
+          const training = await Promise.all(prepared.sets.map(async (set, i) => {
+            if (set.minRating !== ranges[i][0] || set.maxRating !== ranges[i][1] || preparedIds.has(set.id)) throw new Error('Invalid prepared set range or identity');
+            preparedIds.add(set.id);
+            const puzzles = await preparedPack(set.training);
+            if (puzzles.length !== 100) throw new Error(`Invalid training count: ${set.name}`);
+            for (const puzzle of puzzles) {
+              if (puzzle.rating < set.minRating || puzzle.rating > set.maxRating || trainingIds.has(puzzle.id) || trainingPositions.has(puzzle.positionKey)) throw new Error(`Invalid prepared membership: ${set.name}`);
+              trainingIds.add(puzzle.id); trainingPositions.add(puzzle.positionKey);
+            }
+            return set;
+          }));
+          for (const set of training) for (const pack of set.testPacks) for (const puzzle of await preparedPack(pack)) {
+            if (puzzle.rating < set.minRating || puzzle.rating > set.maxRating || trainingIds.has(puzzle.id) || trainingPositions.has(puzzle.positionKey)) throw new Error(`Invalid test-pool membership: ${set.name}`);
+          }
+          console.log(`Published site: ${bytes} bytes; catalog: ${count} puzzles`);
+          NODE
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

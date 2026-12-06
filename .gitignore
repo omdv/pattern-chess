@@ -1,0 +1,5 @@
+.omp/
+openspec/
+node_modules/
+dist/
+*.tsbuildinfo
