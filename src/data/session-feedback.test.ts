@@ -122,6 +122,14 @@ test('training feedback survives a checkpoint overlapping a failure and resume',
     assert.equal(reopened.attempts.length, 2);
     await act(async () => { [...document.querySelectorAll('button')].find(button => button.textContent === 'Done')!.click(); });
     await until(() => reportExited);
+    let insightsExited = false;
+    await act(async () => { root.render(React.createElement(Session, { key: 'insights-review', store, kind: 'cycles', sessionId: 'cycle', initialReviewPuzzleId: puzzle.id, onExit: () => { insightsExited = true; }, onChange: async () => {} })); });
+    await until(() => document.body.textContent?.includes('Solution review') === true);
+    await act(async () => { [...document.querySelectorAll('button')].find(button => button.textContent === 'Results')!.click(); });
+    await until(() => insightsExited);
+    const afterInsightsReview = await store.snapshot();
+    assert.equal(afterInsightsReview.cycles[0].owner, null);
+    assert.equal(afterInsightsReview.attempts.length, 2);
     await store.createCycle({ version: 1, id: 'cycle-2', setId: 'set', order: [...ids].reverse(), cursor: 0, status: 'active', createdAt: 2, completedAt: null, settings: {}, revision: 0, owner: null, number: 2 });
     let pausedSecond = false;
     const cycleProps = { store, kind: 'cycles', sessionId: 'cycle-2', settings: { animationMs: 0, showTimer: false }, onExit: () => { pausedSecond = true; }, onChange: async () => {} };

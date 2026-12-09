@@ -16,3 +16,13 @@
 .insight-heatmap-level-1 { background: color-mix(in srgb, var(--insight-low) 23%, transparent); }
 .insight-heatmap-level-3 { background: color-mix(in srgb, var(--insight-high) 24%, transparent); }
 .insight-heatmap-absent, .insight-heatmap-level-unavailable { background: color-mix(in srgb, var(--muted) 10%, transparent); }
+
+.puzzle-outcome-grid { display: grid; grid-template-columns: repeat(10, 44px); gap: .25rem; width: max-content; padding: .2rem; }
+.puzzle-outcome { display: block; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: .3rem; cursor: pointer; }
+.puzzle-outcome:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.puzzle-outcome-success { background: color-mix(in srgb, var(--insight-success) 28%, transparent); }
+.puzzle-outcome-failure { background: color-mix(in srgb, var(--insight-failure) 25%, transparent); }
+.puzzle-outcome-active { background: color-mix(in srgb, var(--insight-progress) 22%, transparent); }
+.puzzle-outcome-unattempted { background: color-mix(in srgb, var(--muted) 10%, transparent); }
+.puzzle-outcome-absent { background: transparent; border-style: dashed; }
+.puzzle-outcome-detail { position: fixed; z-index: 10; box-sizing: border-box; width: min(240px, calc(100vw - 16px)); padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); color: var(--ink); font-size: .875rem; pointer-events: none; }

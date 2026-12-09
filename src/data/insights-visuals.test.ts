@@ -54,9 +54,8 @@ test('insights visualize terminal outcomes, sample boundaries and separate test 
     assert.match(cycleButtons[1].getAttribute('aria-label')!, /0 of 1 solved, accuracy 0\.0%, active solve time 2 s/);
     await act(async () => { cycleButtons[0].dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true })); });
     assert.match(document.querySelector('[role="tooltip"]')!.textContent!, /Cycle 1.*2 \/ 2.*100\.0%.*10 s/);
-    const outcomes = document.querySelector('[aria-label="Puzzle outcomes by cycle"]')!;
-    assert.match(outcomes.textContent!, /Cycle 3 \(incomplete\)/);
-    assert.match(outcomes.textContent!, /In progress/);
+    const outcomes = document.querySelector('[aria-label="Puzzle outcomes for cycle 3"]')!;
+    assert.match(outcomes.querySelectorAll('button')[1].getAttribute('aria-label')!, /In progress/);
     const timing = [...document.querySelectorAll('details')].find(el => el.querySelector('summary')?.textContent === 'Cycle 2 timing and samples')!;
     assert.match(timing.textContent!, /Review time/);
     const heat = document.querySelector('[aria-label="Accuracy by theme and frozen rating band"]')!;
@@ -72,8 +71,9 @@ test('insights visualize terminal outcomes, sample boundaries and separate test 
     assert.doesNotMatch(testData[0].textContent!, /SECRET-RECIPE/);
     assert.match(document.body.textContent!, /In progress/);
     assert.match(document.body.textContent!, /Not attempted/);
-    const button = [...document.querySelectorAll<HTMLButtonElement>('button')].find(el => /p1/i.test(el.getAttribute('aria-label') ?? '') && /cycle 1/i.test(el.getAttribute('aria-label') ?? ''));
-    assert.ok(button, 'terminal heatmap cell is reviewable with its identity');
+    const button = document.querySelector<HTMLButtonElement>('[aria-label="Puzzle outcomes for cycle 1"] .puzzle-outcome')!;
+    await act(async () => { button.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true })); });
+    assert.match(document.querySelector('.puzzle-outcome-detail[role="tooltip"]')!.textContent!, /p1, cycle 1: Success; active solve time 5\.0 s/);
     await act(async () => { button.click(); });
     assert.equal(reviewed, 'p1/c1');
     await act(async () => { root.render(React.createElement(Insights, { cycles: [cycles[2]], tests: [tests[1]], selectedSetId: 's1', setNames: [{ id: 's1', name: 'Training set' }] })); });
@@ -90,6 +90,26 @@ test('insights visualize terminal outcomes, sample boundaries and separate test 
     const targets = [...document.querySelectorAll('[aria-label="Cycle accuracy and active solve time chart, scroll horizontally"] [role="button"]')];
     assert.match(targets[0].getAttribute('aria-label')!, /accuracy Unavailable, active solve time Unavailable/);
     assert.match(targets[1].getAttribute('aria-label')!, /accuracy 0\.0%, active solve time 0 s/);
+    const extra = Array.from({ length: 9 }, (_, index) => ({ ...first, id: `p${index + 3}` }));
+    const gridCycles = [
+      { ...cycles[0], puzzles: [first, second, ...extra], attempts: [{ ...success, solveTime: 0 }, active] },
+      { ...cycles[2], puzzles: [second], attempts: [{ ...failure, puzzle: first }] },
+    ];
+    await act(async () => { root.render(React.createElement(Insights, { cycles: gridCycles, tests: [], selectedSetId: 's1', setNames: [{ id: 's1', name: 'Training set' }], onReviewPuzzle: (p: { id: string }, cycle: string) => { reviewed = `${p.id}/${cycle}`; } })); });
+    const firstGrid = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Puzzle outcomes for cycle 1"] .puzzle-outcome')];
+    const thirdGrid = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Puzzle outcomes for cycle 3"] .puzzle-outcome')];
+    assert.equal(firstGrid.length, 11);
+    assert.deepEqual(firstGrid.map(el => el.getAttribute('aria-label')!.split(',')[0]), thirdGrid.map(el => el.getAttribute('aria-label')!.split(',')[0]));
+    assert.match(firstGrid[0].getAttribute('aria-label')!, /Success, active solve time 0\.0 seconds/);
+    assert.match(firstGrid[1].getAttribute('aria-label')!, /In progress/);
+    assert.match(firstGrid[2].getAttribute('aria-label')!, /Not attempted/);
+    assert.match(thirdGrid[0].getAttribute('aria-label')!, /Failure/);
+    assert.match(thirdGrid[2].getAttribute('aria-label')!, /Not in cycle/);
+    await act(async () => { firstGrid[0].dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true })); });
+    assert.match(document.querySelector('.puzzle-outcome-detail')!.textContent!, /0\.0 s/);
+    await act(async () => { thirdGrid[2].click(); });
+    assert.match(document.querySelector('.puzzle-outcome-detail')!.textContent!, /Not in cycle/);
+    assert.doesNotMatch(document.querySelector('.puzzle-outcome-detail')!.textContent!, /Review|solve time/);
     const names = [{ id: 's1', name: 'Duplicate (set 1)' }, { id: 's2', name: 'Duplicate (set 2)' }, { id: 's3', name: 'Empty' }];
     const foreignCycle = { ...cycles[0], id: 'foreign', setId: 's2', number: 99 };
     const foreignTest = { ...tests[0], id: 'foreign-test', setId: 's2', policy: 'FOREIGN' };

@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { summarizeThemes } from '../domain/metrics';
 import type { ThemeMetrics } from '../domain/metrics';
 import type { InsightCycle, InsightsProps } from './Insights';
 import './insight-heatmaps.css';
 
 export function PuzzleHeatmap({ cycles, onReviewPuzzle }: { cycles: InsightCycle[]; onReviewPuzzle?: InsightsProps['onReviewPuzzle'] }) {
+  const [selected, setSelected] = useState<{ cycleId: string; puzzleId: string; left: number; top: number } | null>(null);
   const { ordered, puzzleIds, members, attempts } = useMemo(() => {
     const ordered = [...cycles].sort((a, b) => a.number - b.number);
     const puzzleIds = new Set<string>();
@@ -22,23 +23,40 @@ export function PuzzleHeatmap({ cycles, onReviewPuzzle }: { cycles: InsightCycle
   }, [cycles]);
 
   return <section className="insight-heatmap">
-    {puzzleIds.length === 0 ? <p>No puzzle history yet.</p> : <div className="insight-heatmap-scroll" role="region" aria-label="Puzzle outcomes by cycle" tabIndex={0}>
-      <table className="insight-heatmap-table">
-        <caption>Puzzle outcomes and active solve time by cycle</caption>
-        <thead><tr><th scope="col">Puzzle</th>{ordered.map(cycle => <th scope="col" key={cycle.id}>Cycle {cycle.number}{cycle.complete ? '' : ' (incomplete)'}</th>)}</tr></thead>
-        <tbody>{puzzleIds.map(id => <tr key={id}><th scope="row">{id}</th>{ordered.map(cycle => {
-          const attempt = attempts.get(cycle.id)?.get(id);
-          const state = attempt ? attempt.outcome === null ? 'In progress' : attempt.outcome === 'success' ? 'Success' : 'Failure' : members.get(cycle.id)?.has(id) ? 'Not attempted' : 'Not in cycle';
-          const terminal = attempt && attempt.outcome !== null;
-          const detail = terminal ? `${state}; ${(attempt.solveTime / 1000).toFixed(1)} s` : state;
-          const label = `Puzzle ${id}, cycle ${cycle.number}, ${terminal ? `${state}, active solve time ${(attempt.solveTime / 1000).toFixed(1)} seconds` : state}`;
-          const stateClass = terminal ? attempt.outcome : attempt ? 'active' : 'absent';
-          return <td key={cycle.id} className={`insight-heatmap-cell insight-heatmap-${stateClass}`}>{terminal && onReviewPuzzle
-            ? <button type="button" aria-label={`Review ${label}`} onClick={() => onReviewPuzzle(attempt.puzzle, cycle.id)}>{detail}<span className="insight-heatmap-action">Review</span></button>
-            : <span>{detail}</span>}</td>;
-        })}</tr>)}</tbody>
-      </table>
-    </div>}
+    <h4>Puzzle outcomes by cycle</h4>
+    {puzzleIds.length === 0 ? <p>No puzzle history yet.</p> : ordered.map(cycle => <div key={cycle.id}
+      onKeyDown={event => { if (event.key === 'Escape') setSelected(null); }}
+      onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setSelected(current => current?.cycleId === cycle.id ? null : current); }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSelected(current => current?.cycleId === cycle.id ? null : current); }}>
+      <h5>Cycle {cycle.number}{cycle.complete ? '' : ' (incomplete)'}</h5>
+      <div className="insight-heatmap-scroll" role="region" aria-label={`Puzzle outcomes for cycle ${cycle.number}`} tabIndex={0} onScroll={() => setSelected(null)}>
+        <div className="puzzle-outcome-grid">
+          {puzzleIds.map(id => {
+            const attempt = attempts.get(cycle.id)?.get(id);
+            const state = attempt ? attempt.outcome === null ? 'In progress' : attempt.outcome === 'success' ? 'Success' : 'Failure' : members.get(cycle.id)?.has(id) ? 'Not attempted' : 'Not in cycle';
+            const terminal = attempt && attempt.outcome !== null;
+            const label = `Puzzle ${id}, cycle ${cycle.number}, ${terminal ? `${state}, active solve time ${(attempt.solveTime / 1000).toFixed(1)} seconds` : state}`;
+            const stateClass = terminal ? attempt.outcome : attempt ? 'active' : members.get(cycle.id)?.has(id) ? 'unattempted' : 'absent';
+            const showDetails = (element: HTMLElement) => {
+              const rect = element.getBoundingClientRect();
+              setSelected({ cycleId: cycle.id, puzzleId: id, left: Math.max(8, Math.min(rect.left, window.innerWidth - 248)), top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 80)) });
+            };
+            return <button type="button" key={id} className={`puzzle-outcome puzzle-outcome-${stateClass}`} aria-label={label}
+              aria-describedby={selected?.cycleId === cycle.id && selected.puzzleId === id ? 'puzzle-outcome-tooltip' : undefined}
+              onMouseEnter={event => showDetails(event.currentTarget)}
+              onFocus={event => showDetails(event.currentTarget)}
+              onClick={event => { if (terminal && onReviewPuzzle) onReviewPuzzle(attempt.puzzle, cycle.id); else showDetails(event.currentTarget); }} />;
+          })}
+        </div>
+      </div>
+      {selected?.cycleId === cycle.id && (() => {
+        const attempt = attempts.get(cycle.id)?.get(selected.puzzleId);
+        const state = attempt ? attempt.outcome === null ? 'In progress' : attempt.outcome === 'success' ? 'Success' : 'Failure' : members.get(cycle.id)?.has(selected.puzzleId) ? 'Not attempted' : 'Not in cycle';
+        return <div id="puzzle-outcome-tooltip" role="tooltip" className="puzzle-outcome-detail" style={{ left: selected.left, top: selected.top }}>
+          Puzzle {selected.puzzleId}, cycle {cycle.number}: {state}{attempt && attempt.outcome !== null ? `; active solve time ${(attempt.solveTime / 1000).toFixed(1)} s` : ''}
+        </div>;
+      })()}
+    </div>)}
   </section>;
 }
 
