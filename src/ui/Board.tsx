@@ -154,5 +154,3 @@ export function Board({ fen, onMove, orientation = 'white', disabled = false, la
     </div>}
   </div>;
 }
-
-export default Board;

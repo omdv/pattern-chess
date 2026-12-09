@@ -21,6 +21,8 @@
 .session-move-list table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .session-move-list th { padding: .35rem .5rem; color: var(--muted); text-align: left; font-size: .85rem; font-weight: 500; }
 .session-move-list td { border-top: 1px solid var(--line); }
+.session-played-moves td { padding: .45rem .5rem; }
+.session-played-moves p { margin: .5rem; color: var(--muted); font-size: .9rem; }
 .session-move-list button { border: 1px solid transparent; background: transparent; color: var(--ink); border-radius: .35rem; font-variant-numeric: tabular-nums; }
 .session-move-list td button { width: 100%; text-align: left; }
 .session-move-list button[aria-pressed="true"] { border-color: var(--accent); background: var(--session-selected); font-weight: 700; }

@@ -1,0 +1,31 @@
+:root { --chart-accuracy: #376b9b; --chart-time: #9b6033; }
+:root[data-theme="dark"] { --chart-accuracy: #8fc2ef; --chart-time: #e7ae78; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chart-accuracy: #8fc2ef; --chart-time: #e7ae78; } }
+.insight-charts { min-width: 0; margin-block: 1rem; }
+.insight-charts h4 { margin: 0 0 .35rem; }
+.insight-charts h5 { margin: .8rem 0 .2rem; font-size: .95rem; }
+.insight-charts p { margin: .35rem 0 .75rem; color: var(--muted); }
+.insight-chart-scroll { min-width: 0; max-width: 100%; overflow-x: auto; margin-block: .75rem; }
+.insight-chart-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.insight-chart-canvas { position: relative; width: 100%; }
+.insight-chart-canvas svg { display: block; width: 100%; height: auto; }
+.insight-chart-grid { stroke: var(--line); stroke-width: 1; }
+.insight-chart-axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.insight-chart-line, .insight-chart-interval { fill: none; stroke: var(--accent); stroke-width: 2; }
+.insight-chart-point { fill: var(--accent); stroke: var(--paper); stroke-width: 1.5; }
+.insight-chart-accuracy { fill: var(--chart-accuracy); }
+.insight-chart-time { fill: var(--chart-time); }
+.insight-cycle-target { cursor: pointer; }
+.insight-cycle-target:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.insight-cycle-tooltip { position: absolute; z-index: 2; top: 0; width: 190px; display: grid; gap: .15rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); color: var(--ink); font-size: .875rem; pointer-events: none; }
+.insight-chart-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; font-weight: 600; }
+.insight-chart-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.insight-chart-legend i { display: inline-block; width: .8rem; height: .8rem; }
+.insight-legend-accuracy { background: var(--chart-accuracy); }
+.insight-legend-time { background: var(--chart-time); }
+.insight-charts .insight-chart-axis-label { margin: 0; text-align: center; font-size: .85rem; }
+.insight-charts table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+.insight-charts caption { text-align: left; font-weight: 700; margin-block: .4rem; }
+.insight-charts th, .insight-charts td { border-bottom: 1px solid var(--line); padding: .6rem; vertical-align: top; }
+.insight-charts th { white-space: nowrap; }
+.insight-charts td { min-width: 6rem; }

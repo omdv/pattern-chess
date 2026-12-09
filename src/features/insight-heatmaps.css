@@ -1,0 +1,18 @@
+:root { --insight-success: #27844c; --insight-failure: #c53e3e; --insight-progress: #c88b18; --insight-low: #c96a35; --insight-high: #7b9836; }
+.insight-heatmap { min-width: 0; margin-block: 1.5rem; }
+.insight-heatmap h4 { margin: 0 0 .35rem; }
+.insight-heatmap p { color: var(--muted); margin: .35rem 0; }
+.insight-heatmap-scroll { max-width: 100%; min-width: 0; overflow-x: auto; margin-block: .75rem; }
+.insight-heatmap-scroll:focus-visible, .insight-heatmap button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.insights .insight-heatmap-table { width: max-content; min-width: 0; border-collapse: separate; border-spacing: .2rem; }
+.insights .insight-heatmap-table th, .insights .insight-heatmap-table td { padding: .55rem; }
+.insights .insight-heatmap-table th { vertical-align: middle; }
+.insights .insight-heatmap-cell { border: 1px solid var(--line); border-radius: .35rem; min-width: 9rem; vertical-align: middle; }
+.insight-heatmap-cell button { display: block; width: 100%; min-height: 44px; text-align: left; color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.insight-heatmap-action { display: block; text-decoration: underline; font-weight: 700; }
+.insight-heatmap-success, .insight-heatmap-level-4 { background: color-mix(in srgb, var(--insight-success) 28%, transparent); }
+.insight-heatmap-failure, .insight-heatmap-level-0 { background: color-mix(in srgb, var(--insight-failure) 25%, transparent); }
+.insight-heatmap-active, .insight-heatmap-level-2 { background: color-mix(in srgb, var(--insight-progress) 22%, transparent); }
+.insight-heatmap-level-1 { background: color-mix(in srgb, var(--insight-low) 23%, transparent); }
+.insight-heatmap-level-3 { background: color-mix(in srgb, var(--insight-high) 24%, transparent); }
+.insight-heatmap-absent, .insight-heatmap-level-unavailable { background: color-mix(in srgb, var(--muted) 10%, transparent); }

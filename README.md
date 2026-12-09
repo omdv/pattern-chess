@@ -12,11 +12,22 @@ npm ci
 npm run dev
 ```
 
-The locked shell supplies Node.js 22, npm, and `zstd`. Use `npm run build` to create the static site and `npm run preview` to serve the build locally. Set `BASE_PATH=/pattern-chess/` when building for a GitHub Pages project site.
+The locked shell supplies Node.js 22, npm, and `zstd`. Use `npm run build` to create the static site and `npm run preview` to serve the build locally. For a GitHub Pages project site, run `BASE_PATH=/pattern-chess/ npm run build` and use the same `BASE_PATH=/pattern-chess/ npm run preview` when previewing it.
 
-For GitHub Pages, commit the generated catalog packs with the app, enable Pages deployment through GitHub Actions, and push to `main` or dispatch the Pages workflow. The workflow builds only `dist/`, verifies pack hashes and the site-size limit, and uses `/pattern-chess/` as its project-site base; change `BASE_PATH` in the workflow if the repository name differs.
+### GitHub Pages deployment
 
-On iPhone, open the deployed site in Safari and choose Share → Add to Home Screen. Select and download a prepared set while online; it can then be practiced offline. Test pools are downloaded on demand and must be downloaded before going offline to use them offline. The custom set builder remains available. To check offline readiness, install the app, download the required content, close it, and reopen it with networking disabled. A browser storage permission or Home Screen installation is not a backup.
+Pattern Chess is deployed independently of the `omdv.github.io` homepage. Pages is public; review the repository and built files for secrets, backups and raw datasets before publishing.
+
+1. Verify whether `omdv/pattern-chess` already exists and that you have permission to publish it. Create it if needed, then add it as this checkout's Git remote; do not overwrite an existing repository.
+2. Commit the application and generated catalog and prepared packs, and push the intended branch to `omdv/pattern-chess`. The included workflow runs on `main` or by manual dispatch.
+3. In the repository's **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source. Run or inspect **Actions → Deploy Pages**, and wait for the deployment to succeed.
+4. Open `https://omdv.github.io/pattern-chess/`, download the catalog and a training set, and verify training works offline after reopening the app. The workflow checks pack hashes and the site-size limit before publishing.
+
+The workflow uses `/pattern-chess/` as its project-site base. If the repository name or deployment branch differs, update `BASE_PATH` and the workflow trigger to match. To deploy later changes, push to the configured branch or dispatch the workflow.
+
+Localhost and the deployed site have separate browser storage. To transfer existing progress, export a backup from **Settings** on the original site and restore it on the deployed site.
+
+On iPhone, open the deployed site in Safari and choose Share → Add to Home Screen. While online, create a set from the catalog and allow its required packs to download; it can then be practiced offline. Test pools are downloaded on demand and must be downloaded before going offline to use them offline. The custom set builder remains available. To check offline readiness, install the app, download the required content, close it, and reopen it with networking disabled. A browser storage permission or Home Screen installation is not a backup.
 
 In Settings, appearance and training preferences are grouped separately from **Storage and backups**. Use **Export backup** to save a copy, and **Choose backup to restore** to inspect the replacement summary before confirming. Import replaces local progress and settings but retains the union of existing and imported exposure history. A backup contains saved sets, puzzle contents, attempts, sessions, preferences, and exposure records.
 
@@ -52,11 +63,17 @@ At the start of a puzzle, the board highlights the origin and destination of the
 
 The board locks while a move is being saved or a puzzle is in review, then accepts moves again when the next puzzle is ready.
 
+While solving, the Moves table shows your committed moves and the opponent's replies. It is read-only and does not reveal future solution moves; the history remains visible after a clean solve and returns when you resume a puzzle.
+
 After a failed puzzle, the session panel shows the saved solution in a two-column table of your moves and the opponent's replies. Select a move or step through it with the review controls, then choose **Next puzzle** to continue. On narrow screens, the review panel follows the board. Incorrect-move markers are drawn on the board itself. Reviewing does not change the recorded result; the table does not contain alternative variations.
 
 At the end of a cycle, the results grid shows each puzzle in cycle order: green for solved, red for failed. Select a numbered result to review its solution, then choose **Results** to return to the grid.
 
 During training, the displayed puzzle rating comes from the saved puzzle snapshot; it is not a player rating. Cycle accuracy is clean terminal attempts divided by all terminal attempts in that cycle, shown as a percentage or `-` before the first completed attempt; an in-progress puzzle is excluded. The displayed solve timer stops when the puzzle is solved or failed and remains fixed during review. Insights retains the counts and shows each terminal attempt's solution time alongside its outcome in puzzle histories. Solution and first-move times exclude background, pauses, and review; review time is separate. Solution time is descriptive and does not affect scoring or puzzle selection. Abrupt termination can lose the most recent uncommitted timing checkpoint. Median and nearest-rank 90th percentile describe solve durations; sample sizes accompany the figures.
+
+In **Insights**, search for and select a saved set to view its training and unseen-test dashboard. Your last explicit choice is remembered on this device. If it is unavailable, Insights selects the set with the most recently started cycle; if no sets have cycles, it selects the earliest-created set. A set without history shows empty results until you train or take a test.
+
+Insights compares completed cycles within each set with a grouped accuracy and active solve-time chart; each metric has its own labeled scale. Hover, focus or tap a cycle's bars for exact results. The puzzle-by-cycle heatmap links terminal outcomes to review; the theme-by-rating heatmap counts terminal attempts per distinct theme and frozen 200-point rating band, with unique puzzle counts. Themes overlap, and repeated attempts are not independent. Unseen-test charts remain separate by set and matching policy and include sample sizes and descriptive 95% Wilson intervals. Incomplete cycles and tests are excluded from completed comparisons; small samples do not establish improvement or a player rating.
 
 Unseen tests require a saved training set. They are optional, separate from practice, and drawn from fresh local positions matched to the saved set's rating, theme and solution-length buckets. Their Wilson intervals are descriptive and do not establish causation or a player Elo. The first completed test is not a pre-training baseline. Repeated tests consume the unseen pool; choose a smaller batch or download additional packs if matching buckets run short.
 

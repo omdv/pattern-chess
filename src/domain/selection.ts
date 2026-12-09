@@ -61,10 +61,6 @@ export function matchesFilters(puzzle: Puzzle, filters: PuzzleFilters): boolean 
     && (!excludeThemes?.length || !excludeThemes.some(theme => puzzle.themes.includes(theme)))
 }
 
-export function filterPuzzles(puzzles: readonly Puzzle[], filters: PuzzleFilters): Puzzle[] {
-  return puzzles.filter(puzzle => matchesFilters(puzzle, filters))
-}
-
 /** Stable tie-breaking by ID, independent of input order. Weights need not total 100. */
 export function largestRemainder(weights: readonly Weight[], total: number): Quota[] {
   if (!Number.isSafeInteger(total) || total < 0) throw new RangeError('Total must be a nonnegative integer')

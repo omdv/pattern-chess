@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Puzzle } from './domain/types';
 import { cycleOrder } from './domain/scoring';
 import { reminderDue } from './domain/reminders';
@@ -8,6 +8,7 @@ import { createCatalogSet as createCatalogTrainingSet } from './data/catalog-set
 import { Catalog, Builder, type Manifest, type Pack } from './features/Catalog';
 import { SetCreator } from './features/SetCreator';
 import Insights, { type InsightAttempt, type InsightCycle, type InsightTest } from './features/Insights';
+import { INSIGHTS_SELECTION_META, selectInsightSet } from './features/insights-selection';
 import { Session } from './features/Session';
 import { Settings } from './features/Settings';
 import { Board } from './ui/Board';
@@ -18,6 +19,14 @@ const uid = () => crypto.randomUUID();
 const empty: Snapshot = { contents: [], packs: [], sets: [], cycles: [], tests: [], attempts: [], exposures: [], preferences: [], meta: [] };
 const object = (value: unknown): JsonObject => JSON.parse(JSON.stringify(value)) as JsonObject;
 const text = (error: unknown) => error instanceof Error ? error.message : String(error);
+function runSelectionWorker(message: { puzzles: Puzzle[]; options: unknown; kind?: 'unseen' }): Promise<SelectionResult> {
+  const worker = new Worker(new URL('./data/selection-worker.ts', import.meta.url), { type: 'module' });
+  return new Promise((resolve, reject) => {
+    worker.onmessage = event => { worker.terminate(); if (event.data.error) reject(new Error(event.data.error)); else resolve(event.data.result as SelectionResult); };
+    worker.onerror = event => { worker.terminate(); reject(new Error(event.message)); };
+    worker.postMessage(message);
+  });
+}
 const route = () => location.hash.slice(1) || 'sets';
 
 function savedSetLabels(sets: TrainingSet[]): Map<string, string> {
@@ -54,6 +63,10 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<Puzzle | null>(null);
   const [updateApp, setUpdateApp] = useState<(() => Promise<void>) | null>(null);
+  const [insightsChoice, setInsightsChoice] = useState<string | null>(null);
+  const [insightsSaveError, setInsightsSaveError] = useState('');
+  const insightsWrites = useRef<Promise<void>>(Promise.resolve());
+  const insightsWriteVersion = useRef(0);
   useEffect(() => {
     const update = registerSW({ onNeedRefresh: () => setUpdateApp(() => async () => { await update(true); }) });
   }, []);
@@ -87,6 +100,24 @@ export default function App() {
   const puzzles = useMemo(() => data.contents.filter(item => installed.has(item.id)).map(item => item.puzzle), [data.contents, installed]);
   const preferences = data.preferences[0]?.values ?? {};
   const setLabels = useMemo(() => savedSetLabels(data.sets), [data.sets]);
+  const rememberedInsightSet = data.meta.find(item => item.id === INSIGHTS_SELECTION_META)?.values.setId;
+  const selectedInsightSet = selectInsightSet(data.sets, data.cycles, insightsChoice ?? rememberedInsightSet);
+  const saveInsightSelection = (id: string) => {
+    if (!store) return;
+    setInsightsChoice(id);
+    setInsightsSaveError('');
+    const version = ++insightsWriteVersion.current;
+    insightsWrites.current = insightsWrites.current.then(async () => {
+      try {
+        await store.saveMeta(INSIGHTS_SELECTION_META, { setId: id });
+        if (version === insightsWriteVersion.current) {
+          setData(current => ({ ...current, meta: [...current.meta.filter(item => item.id !== INSIGHTS_SELECTION_META), { version: 1, id: INSIGHTS_SELECTION_META, values: { setId: id } }] }));
+        }
+      } catch {
+        if (version === insightsWriteVersion.current) setInsightsSaveError('Could not remember this set. Your current selection is still available.');
+      }
+    });
+  };
   useEffect(() => {
     const appearance = data.preferences[0]?.values.appearance;
     document.documentElement.dataset.theme = appearance === 'light' || appearance === 'dark' ? appearance : 'system';
@@ -125,14 +156,7 @@ export default function App() {
   }
   async function createCatalogSet(minRating: number, maxRating: number, size: number) {
     if (!store || !manifest) throw new Error('Catalog unavailable. Connect to download its index.');
-    await createCatalogTrainingSet(store, manifest, minRating, maxRating, size, pack => fetchPack(pack, 'catalog'), (puzzles, options) => {
-      const worker = new Worker(new URL('./data/selection-worker.ts', import.meta.url), { type: 'module' });
-      return new Promise<SelectionResult>((resolve, reject) => {
-        worker.onmessage = event => { worker.terminate(); if (event.data.error) reject(new Error(event.data.error)); else resolve(event.data.result as SelectionResult); };
-        worker.onerror = event => { worker.terminate(); reject(new Error(event.message)); };
-        worker.postMessage({ puzzles, options });
-      });
-    });
+    await createCatalogTrainingSet(store, manifest, minRating, maxRating, size, pack => fetchPack(pack, 'catalog'), (puzzles, options) => runSelectionWorker({ puzzles, options }));
     await refresh();
   }
   async function saveSet(name: string, selection: SelectionResult, filters: PuzzleFilters, weights: Weight[] | undefined, seed: string) {
@@ -188,12 +212,7 @@ export default function App() {
       return { puzzle, theme: typeof set.allocation[ref] === 'string' ? set.allocation[ref] as string : undefined };
     });
     const filters = saved.filters ?? {};
-    const worker = new Worker(new URL('./data/selection-worker.ts', import.meta.url), { type: 'module' });
-    const selection = await new Promise<SelectionResult>((resolve, reject) => {
-      worker.onmessage = event => { worker.terminate(); if (event.data.error) reject(new Error(event.data.error)); else resolve(event.data.result as SelectionResult); };
-      worker.onerror = event => { worker.terminate(); reject(new Error(event.message)); };
-      worker.postMessage({ kind: 'unseen', puzzles: candidates, options: { size: testSize, seed: uid(), filters, training, balanced: !!saved.weights, excludedIds: [...snapshot.exposures.flatMap(item => item.sourceIds), ...excludedPuzzles.map(p => p.id)], excludedPositionKeys: [...snapshot.exposures.map(item => item.positionKey), ...excludedPuzzles.map(p => p.positionKey)] } });
-    });
+    const selection = await runSelectionWorker({ kind: 'unseen', puzzles: candidates, options: { size: testSize, seed: uid(), filters, training, balanced: !!saved.weights, excludedIds: [...snapshot.exposures.flatMap(item => item.sourceIds), ...excludedPuzzles.map(p => p.id)], excludedPositionKeys: [...snapshot.exposures.map(item => item.positionKey), ...excludedPuzzles.map(p => p.positionKey)] } });
     if (!selection.ok) throw new Error(`Not enough fresh matching puzzles: ${selection.shortages.map(s => `${s.bucket}: ${s.assigned}/${s.requested}`).join('; ')}. Download more packs or choose a smaller batch.`);
     setTestDraft({ setId: set.id, size: testSize, selection, filters });
   }
@@ -249,7 +268,7 @@ export default function App() {
     const puzzle = contents.get(a.puzzleId);
     return puzzle ? [{ puzzle, outcome: a.outcome, solveTime: a.solveTime, firstMoveTime: a.firstMoveTime, reviewTime: a.reviewTime, failureReason: a.reason }] : [];
   });
-  const cycles: InsightCycle[] = data.cycles.map(c => ({ id: c.id, setId: c.setId, number: c.number, complete: c.status === 'complete', attempts: insightAttempts('cycles', c.id), puzzles: c.order.flatMap(id => contents.get(id) ? [contents.get(id)!] : []) }));
+  const cycles: InsightCycle[] = data.cycles.map(c => ({ id: c.id, setId: c.setId, number: c.number, createdAt: c.createdAt, complete: c.status === 'complete', attempts: insightAttempts('cycles', c.id), puzzles: c.order.flatMap(id => contents.get(id) ? [contents.get(id)!] : []) }));
   const tests: InsightTest[] = data.tests.map((t, i) => ({ id: t.id, setId: t.setId, number: i + 1, complete: t.status === 'complete', attempts: insightAttempts('tests', t.id), puzzles: t.status === 'complete' ? t.order.flatMap(id => contents.get(id) ? [contents.get(id)!] : []) : [], policy: t.matchingPolicy, recipe: JSON.stringify(t.composition) }));
   if (session && store) return <main className="app playing"><Session store={store} kind={session.kind} sessionId={session.id} setLabels={setLabels} initialReviewPuzzleId={session.puzzleId} onExit={() => { const current = session; setSession(null); void finishSession(current); }} onChange={refresh} settings={settings} /></main>;
   return <main className="app"><header className="header"><a href="#sets" className="brand">pattern<span>chess</span></a><nav className="nav" aria-label="Main navigation">{[['sets','My sets'],['catalog','Catalog'],['insights','Insights'],['settings','Settings']].map(([id,label]) => <a href={`#${id}`} key={id} aria-current={page === id ? 'page' : undefined}>{label}</a>)}</nav></header>
@@ -289,7 +308,7 @@ export default function App() {
     </div>}
     {store && page === 'builder' && <section className="panel"><Builder puzzles={puzzles} onSave={saveSet} onInspect={async puzzle => { await store.expose(await contentId(puzzle), 'builder-preview'); await refresh(); setPreview(puzzle); }} />{preview && <section className="panel" aria-label="Puzzle preview"><h2>Puzzle {preview.id}</h2><p>This position is now recorded as seen and cannot be used in an unseen test.</p><div className="board-area"><Board fen={preview.startFen} disabled onMove={() => undefined} orientation={preview.startFen.split(' ')[1] === 'w' ? 'white' : 'black'} {...settings} /></div><button className="button" onClick={() => setPreview(null)}>Close preview</button></section>}</section>}
     {store && page === 'catalog' && <section className="panel"><Catalog manifest={manifest} installedIds={data.packs.map(p => p.id)} onDownload={download} /></section>}
-    {store && page === 'insights' && <section className="panel"><Insights cycles={cycles} tests={tests} setNames={data.sets} onReviewPuzzle={(puzzle, cycleId) => setSession({ kind: 'cycles', id: cycleId, puzzleId: puzzle.id })} /></section>}
-    {store && page === 'settings' && <section className="panel"><Settings store={store} preferences={preferences} onSave={savePreferences} onRestore={refresh} /></section>}
+    {store && page === 'insights' && <section className="panel"><Insights cycles={cycles} tests={tests} setNames={data.sets.map(set => ({ id: set.id, name: setLabels.get(set.id) ?? set.name }))} selectedSetId={selectedInsightSet} onSelectSet={saveInsightSelection} selectionError={insightsSaveError} onRetrySelection={() => { if (selectedInsightSet) saveInsightSelection(selectedInsightSet); }} onReviewPuzzle={(puzzle, cycleId) => setSession({ kind: 'cycles', id: cycleId, puzzleId: puzzle.id })} /></section>}
+    {store && page === 'settings' && <section className="panel"><Settings store={store} preferences={preferences} onSave={savePreferences} onRestore={async () => { setInsightsChoice(null); await refresh(); }} /></section>}
   </main>;
 }

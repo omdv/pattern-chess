@@ -81,6 +81,23 @@ function savedLine(puzzle: Puzzle) {
   return { positions, moves };
 }
 
+function playedLine(puzzle: Puzzle, attempt: Attempt, state: AttemptState): string[] {
+  const chess = new Chess(puzzle.startFen);
+  const moves: string[] = [];
+  const add = (uci: string) => {
+    const number = Number(chess.fen().split(' ')[5]);
+    const side = chess.turn();
+    const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    moves.push(`${number}${side === 'w' ? '.' : '...'} ${move.san}`);
+  };
+  for (const uci of attempt.moves) {
+    if (moves.length >= state.ply) break;
+    add(uci);
+    if (moves.length < state.ply) add(puzzle.moves[moves.length]);
+  }
+  return moves;
+}
+
 function message(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 
 export function Session({ store, kind, sessionId, setLabels, initialReviewPuzzleId, onExit, onChange, settings }: SessionProps) {
@@ -445,6 +462,7 @@ export function Session({ store, kind, sessionId, setLabels, initialReviewPuzzle
   const state = reportItem?.state ?? runtime.state!;
   const reviewing = !!reportItem || (kind === 'cycles' && attempt.outcome === 'failure');
   const line = reviewing ? savedLine(puzzle) : null;
+  const played = !reviewing && attempt.outcome !== 'failure' ? playedLine(puzzle, attempt, state) : null;
   const positions = line?.positions ?? [];
   const fen = reviewing ? positions[Math.min(runtime.reviewIndex, positions.length - 1)] : state.fen;
   const orientation = puzzle.startFen.split(' ')[1] === 'w' ? 'white' : 'black';
@@ -459,6 +477,13 @@ export function Session({ store, kind, sessionId, setLabels, initialReviewPuzzle
     {kind === 'cycles' && <div className="session-metrics"><span>Puzzle rating: {puzzle.rating}</span><span>Cycle accuracy: {total ? `${Math.round(100 * successes / total)}%` : '-'}</span></div>}
     <div className="session-status"><span role="status" aria-live="polite">{status}</span>{settings?.showTimer !== false && clock && <span role="timer" aria-label="Solve time">{duration(clock.solveMs)}</span>}</div>
     {runtime.error && <div className="session-error" role="alert">Saving stopped: {runtime.error}. Scored play is frozen. {runtime.retry && <button type="button" onClick={retry}>Retry save</button>}</div>}
+    {played && <section className="session-review" aria-label="Played moves">
+      <div className="session-review-heading"><strong>Moves</strong></div>
+      <div className="session-move-list session-played-moves">
+        <table><thead><tr><th scope="col">Your move</th><th scope="col">Opponent</th></tr></thead><tbody>{played.filter((_, index) => index % 2 === 0).map((_, row) => <tr key={row}><td>{played[row * 2]}</td><td>{played[row * 2 + 1] ?? ''}</td></tr>)}</tbody></table>
+        {played.length === 0 && <p>No moves yet.</p>}
+      </div>
+    </section>}
     {line && <section className="session-review" aria-label="Solution review">
       <div className="session-review-heading"><strong>Solution</strong><span>Board locked</span></div>
       <div className="session-move-list" role="group" aria-label="Saved solution">

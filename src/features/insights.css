@@ -1,20 +1,26 @@
 /* Hallmark · shape: app screen · redesign: full · scope: Insights · v2.0.0 */
 /* Hallmark · pre-emit critique: retain the established product palette and prioritize readable evidence */
+body:has(.insights) { min-width: 0; }
 .insights { min-width: 0; max-width: 72rem; margin-inline: auto; padding: clamp(0rem, 1vw, .75rem); line-height: 1.5; }
 .insights-heading { margin-bottom: 1rem; }
 .insights-heading h1 { margin: 0 0 .35rem; font-size: clamp(1.8rem, 4vw, 2.5rem); }
 .insights-heading p, .insights-section > p, .insights-panel > p { color: var(--muted); }
 .insights-heading p { margin: 0; }
+.insights-selector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; max-width: 42rem; margin-block: 1.25rem; }
+.insights-selector > div { display: grid; gap: .25rem; min-width: 0; }
+.insights-selector label { font-weight: 650; }
+.insights-selector :is(input, select) { width: 100%; min-width: 0; min-height: 44px; }
+.insights-selector :is(input, select):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.insights-selector p { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 500px) { .insights-selector { grid-template-columns: minmax(0, 1fr); } }
 .insights-section { min-width: 0; margin-block: 2rem; }
 .insights-section > h2 { margin: 0 0 .35rem; font-size: 1.45rem; }
 .insights-panel { min-width: 0; border-top: 1px solid var(--line); padding: 1rem 0; }
 .insights-panel h3 { margin: 0 0 .25rem; font-size: 1.3rem; }
 .insights-panel h3, .insights p, .insights summary, .insights dd { min-width: 0; overflow-wrap: anywhere; }
 .insights-panel > p { margin: .35rem 0 .75rem; }
-.insights-cycle-list { border-bottom: 1px solid var(--line); }
-.insights-cycle, .insights-test { min-width: 0; border-top: 1px solid var(--line); padding: 1rem 0; }
-.insights-cycle h4, .insights-test h4 { margin: 0 0 .5rem; font-size: 1.05rem; }
-.insights-cycle h4 span { color: var(--muted); font-size: .9rem; font-weight: 400; margin-left: .5rem; }
+.insights-test { min-width: 0; border-top: 1px solid var(--line); padding: 1rem 0; }
+.insights-test h4 { margin: 0 0 .5rem; font-size: 1.05rem; }
 .insights-summary, .insights-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem 1rem; margin: .75rem 0; }
 .insights-summary > div, .insights-metrics > div { min-width: 0; }
 .insights-summary dt, .insights-metrics dt { color: var(--muted); font-size: .9rem; }
@@ -33,6 +39,7 @@
 .insights button { min-height: 44px; min-width: 44px; }
 .insights a { display: inline-block; padding-block: .65rem; }
 .insights :is(a, button, summary, .insights-scroll):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.insights :is(a, button, summary):active { outline: 2px solid var(--focus); outline-offset: 1px; }
 @media (max-width: 700px) {
   .insights-section { margin-block: 1.5rem; }
   .insights-summary, .insights-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

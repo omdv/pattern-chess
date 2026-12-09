@@ -71,3 +71,22 @@ test('catalog pack worker rejects checksum mismatch before accepting a valid pac
     else Reflect.deleteProperty(globalThis, 'self');
   }
 });
+
+test('selection worker handles training and unseen requests and reports invalid input', async () => {
+  const messages: Array<{ result?: { ok: boolean }; error?: string }> = [];
+  const worker = { onmessage: null as null | ((event: { data: unknown }) => void), postMessage: (message: { result?: { ok: boolean }; error?: string }) => messages.push(message) };
+  const originalSelf = Object.getOwnPropertyDescriptor(globalThis, 'self');
+  Object.defineProperty(globalThis, 'self', { configurable: true, value: worker });
+  try {
+    await import('./selection-worker');
+    worker.onmessage!({ data: { puzzles: [one], options: { size: 1, seed: 'test', filters: {} } } });
+    assert.equal(messages[0].result?.ok, true);
+    worker.onmessage!({ data: { kind: 'unseen', puzzles: [one], options: { size: 1, seed: 'test', filters: {}, balanced: false, training: [{ puzzle: one }] } } });
+    assert.equal(messages[1].result?.ok, false, 'a trained puzzle is not eligible as unseen');
+    worker.onmessage!({ data: { puzzles: [one], options: { size: 0, seed: 'test' } } });
+    assert.match(messages[2].error!, /Size must be a positive integer/);
+  } finally {
+    if (originalSelf) Object.defineProperty(globalThis, 'self', originalSelf);
+    else Reflect.deleteProperty(globalThis, 'self');
+  }
+});

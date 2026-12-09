@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import type { Puzzle } from '../domain/types';
 import { summarizeAttempts, summarizeThemes, wilson95 } from '../domain/metrics';
 import type { AttemptMetrics, Distribution, MetricAttempt } from '../domain/metrics';
+import { CycleCharts, TestChart } from './InsightCharts';
+import { PuzzleHeatmap, ThemeRatingHeatmap } from './InsightHeatmaps';
 import './insights.css';
 
 export interface InsightAttempt extends MetricAttempt {
@@ -11,6 +14,7 @@ export interface InsightCycle {
   id: string;
   setId: string;
   number: number;
+  createdAt?: number;
   complete: boolean;
   attempts: InsightAttempt[];
   /** Frozen set members, including puzzles not yet attempted. */
@@ -34,6 +38,10 @@ export interface InsightsProps {
   cycles: InsightCycle[];
   tests: InsightTest[];
   setNames?: { id: string; name: string }[];
+  selectedSetId?: string | null;
+  onSelectSet?: (id: string) => void;
+  selectionError?: string;
+  onRetrySelection?: () => void;
   onReviewPuzzle?: (puzzle: Puzzle, cycleId: string) => void;
 }
 
@@ -70,7 +78,7 @@ function Breakdowns({ attempts }: { attempts: InsightAttempt[] }) {
   }));
   return <div className="insights-breakdowns">
     <h4>Theme breakdown</h4>
-    <p>Tags overlap: a puzzle contributes to each of its themes, so theme totals are not independent.</p>
+    <p>Theme tags overlap.</p>
     {themes.length === 0 ? <p>No theme attempts yet.</p> : <div className="insights-scroll" tabIndex={0} role="region" aria-label="Attempts by theme"><table><caption>Attempts by theme</caption><thead><tr><th scope="col">Theme</th><th scope="col">Terminal attempts</th><th scope="col">Unique puzzles</th><th scope="col">Accuracy</th><th scope="col">Solve time</th><th scope="col">Clean solve time</th></tr></thead><tbody>
       {themes.map(item => <tr key={item.theme}><th scope="row">{item.theme}</th><td>{item.attempts}</td><td>{item.uniquePuzzles}</td><td>{percent(item.accuracy)}</td><td>{stats(item.solveTime)}</td><td>{stats(item.cleanSolveTime)}</td></tr>)}
     </tbody></table></div>}
@@ -90,18 +98,9 @@ function CycleSet({ setName, cycles, onReviewPuzzle }: { setName: string; cycles
   }
   return <section className="insights-panel">
     <h3>{setName}</h3>
-    <p>Completed cycles can be compared within this set. Incomplete cycles are shown for context, not as completed speed comparisons.</p>
-    <div className="insights-cycle-list" aria-label="Cycle summaries">
-      {ordered.map(cycle => { const m = summarizeAttempts(cycle.attempts); return <article className="insights-cycle" key={cycle.id}>
-        <h4>Cycle {cycle.number} <span>{cycle.complete ? 'Complete' : 'Incomplete'}</span></h4>
-        <dl className="insights-summary">
-          <div><dt>Completed puzzles</dt><dd>{m.attempts} / {cycle.puzzles.length} ({m.active} active)</dd></div>
-          <div><dt>Accuracy</dt><dd>{percent(m.accuracy)} ({m.successes}/{m.attempts})</dd></div>
-          <div><dt>Active solve time</dt><dd>{time(m.solveTime.count ? m.solveTime.total : null)}</dd></div>
-          <div><dt>Review time</dt><dd>{time(m.reviewTime.count ? m.reviewTime.total : null)}</dd></div>
-        </dl>
-      </article>; })}
-    </div>
+    <CycleCharts cycles={ordered} />
+    <PuzzleHeatmap cycles={ordered} onReviewPuzzle={onReviewPuzzle} />
+    <ThemeRatingHeatmap cycles={ordered} />
     {ordered.map(cycle => <details key={cycle.id}><summary>Cycle {cycle.number} timing and samples{cycle.complete ? '' : ' (incomplete)'}</summary><MetricDetails metrics={summarizeAttempts(cycle.attempts)} /></details>)}
     <details className="insights-evidence"><summary>Puzzle-by-cycle matrix and histories</summary>
     {puzzles.size === 0 ? <p>No puzzle history yet.</p> : <><div className="insights-scroll" tabIndex={0} role="region" aria-label="Outcome and solution time by puzzle and cycle"><table><caption>Outcome and solution time by puzzle and cycle</caption><thead><tr><th scope="col">Puzzle</th>{ordered.map(c => <th scope="col" key={c.id}>Cycle {c.number}{c.complete ? '' : ' (incomplete)'}</th>)}</tr></thead><tbody>
@@ -118,18 +117,18 @@ function CycleSet({ setName, cycles, onReviewPuzzle }: { setName: string; cycles
 function TestGroup({ setName, policy, tests }: { setName: string; policy: string; tests: InsightTest[] }) {
   const ordered = [...tests].sort((a, b) => a.number - b.number);
   return <section className="insights-panel"><h3>{setName}</h3><p>Matching policy: {policy}</p>
-    <p>Only complete batches form this comparison series. The first completed batch is the first observation, not a pre-training baseline.</p>
+    <TestChart tests={ordered} />
     {ordered.map(test => { const m = summarizeAttempts(test.attempts); const interval = wilson95(m.successes, m.attempts); return <article className="insights-test" key={test.id}>
       <h4>Test {test.number} — {test.complete ? 'Complete' : 'Incomplete'}</h4>
       <p>Matching policy: {test.policy}. {test.complete ? (test.recipe ? `Recipe: ${test.recipe}` : 'Matching recipe not recorded.') : 'Batch details remain hidden until completion.'}</p>
-      {!test.complete && <p>This batch is excluded from completed-test comparisons; solutions and composition remain hidden.</p>}
+      {!test.complete && <p>Batch details and solutions remain hidden until completion.</p>}
       <dl className="insights-summary">
         <div><dt>Accuracy</dt><dd>{percent(m.accuracy)} ({m.successes} / {m.attempts})</dd></div>
         <div><dt>95% Wilson interval</dt><dd>{interval ? `${percent(interval.lower)}–${percent(interval.upper)}` : 'Unavailable'}</dd></div>
         <div><dt>Active solve time</dt><dd>{time(m.solveTime.count ? m.solveTime.total : null)}</dd></div>
       </dl>
       <details><summary>Timing and samples</summary><MetricDetails metrics={m} /></details>
-      {test.complete && <details className="insights-evidence"><summary>Batch composition, themes and ratings</summary><h5>Actual batch composition</h5><p>{test.puzzles.length} frozen puzzles. Rating bands and themes below reflect the batch, not a claim of identical overlapping-tag distributions.</p><Composition puzzles={test.puzzles} /><Breakdowns attempts={test.attempts} /></details>}
+      {test.complete && <details className="insights-evidence"><summary>Batch composition, themes and ratings</summary><h5>Actual batch composition</h5><p>{test.puzzles.length} frozen puzzles; themes may overlap.</p><Composition puzzles={test.puzzles} /><Breakdowns attempts={test.attempts} /></details>}
     </article>; })}
   </section>;
 }
@@ -145,31 +144,29 @@ function Composition({ puzzles }: { puzzles: Puzzle[] }) {
   return groups.size ? <div className="insights-scroll" tabIndex={0} role="region" aria-label="Frozen batch composition by rating, primary theme and length"><table><caption>Frozen batch composition by rating, primary theme and length</caption><thead><tr><th scope="col">Bucket</th><th scope="col">Puzzles</th></tr></thead><tbody>{[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => <tr key={key}><th scope="row">{key}</th><td>{count}</td></tr>)}</tbody></table></div> : <p>No frozen batch composition available.</p>;
 }
 
-export default function Insights({ cycles, tests, setNames = [], onReviewPuzzle }: InsightsProps) {
-  const sets = new Map<string, InsightCycle[]>();
-  for (const cycle of cycles) sets.set(cycle.setId, [...(sets.get(cycle.setId) ?? []), cycle]);
-  const groups = new Map<string, { setId: string; policy: string; tests: InsightTest[] }>();
+export default function Insights({ cycles, tests, setNames = [], selectedSetId = null, onSelectSet, selectionError, onRetrySelection, onReviewPuzzle }: InsightsProps) {
+  const [query, setQuery] = useState('');
+  const selected = setNames.find(set => set.id === selectedSetId);
+  const matches = setNames.filter(set => `${set.name} ${set.id}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const options = selected && !matches.some(set => set.id === selected.id) ? [selected, ...matches] : matches;
+  const selectedCycles = cycles.filter(cycle => cycle.setId === selectedSetId);
+  const groups = new Map<string, InsightTest[]>();
   for (const test of tests) {
-    const key = JSON.stringify([test.setId, test.policy]);
-    const group = groups.get(key) ?? { setId: test.setId, policy: test.policy, tests: [] };
-    group.tests.push(test);
-    groups.set(key, group);
+    if (test.setId !== selectedSetId) continue;
+    groups.set(test.policy, [...(groups.get(test.policy) ?? []), test]);
   }
-  const ids = [...new Set([...sets.keys(), ...tests.map(test => test.setId)])];
-  const names = new Map(setNames.map(set => [set.id, set.name.trim()]));
-  const nameFor = (id: string) => {
-    const name = names.get(id);
-    const duplicate = name && ids.some(other => other !== id && names.get(other) === name);
-    if (name && !duplicate) return name;
-    let length = Math.min(8, id.length);
-    while (length < id.length && ids.some(other => other !== id && other.slice(0, length) === id.slice(0, length))) length++;
-    const shortId = id.slice(0, length);
-    return name ? `${name} (set ${shortId})` : `Set ${shortId}`;
-  };
   return <main className="insights"><header className="insights-heading"><h1>Insights</h1>
     <p>Explore your training cycles and unseen test results.</p></header>
-    <details className="insights-definitions"><summary>How these results are measured</summary><p>Accuracy counts clean successes among terminal attempts; failures and give-ups count once. In-progress attempts and replay are excluded. Timing is active time; review is separate. First-move samples exclude missing latencies; p90 uses the nearest rank.</p></details>
-    <section className="insights-section" aria-labelledby="training-insights"><h2 id="training-insights">Training cycles</h2>{sets.size === 0 ? <p>No training history yet. Start a cycle and complete puzzles to see accuracy and timing.</p> : [...sets].map(([setId, items]) => <CycleSet key={setId} setName={nameFor(setId)} cycles={items} onReviewPuzzle={onReviewPuzzle} />)}</section>
-    <section className="insights-section" aria-labelledby="unseen-insights"><h2 id="unseen-insights">Unseen tests</h2><p>These results describe matched unfamiliar puzzles on this device, separately from practiced positions. The 95% Wilson interval is a descriptive binomial uncertainty estimate; puzzles sharing motifs may not be independent.</p>{groups.size === 0 ? <p>No unseen tests yet. Complete a matched test to see its sample size, accuracy and timing.</p> : [...groups.entries()].map(([key, group]) => <TestGroup key={key} setName={nameFor(group.setId)} policy={group.policy} tests={group.tests} />)}</section>
+    {!selected ? <p>No saved sets yet. <a href="#sets">Create a set</a> to view its insights.</p> : <>
+    <div className="insights-selector">
+      <div><label htmlFor="insights-set">Training set</label><select id="insights-set" value={selected.id} onChange={event => onSelectSet?.(event.target.value)}>{options.map(set => <option key={set.id} value={set.id}>{set.name}</option>)}</select></div>
+      <div><label htmlFor="insights-search">Find a set</label><input id="insights-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by name or ID" /></div>
+      {query && matches.length === 0 && <p role="status">No matching sets. Your current set remains selected.</p>}
+      {selectionError && <p role="alert">{selectionError} <button className="button" type="button" onClick={onRetrySelection}>Retry</button></p>}
+    </div>
+    <details className="insights-definitions"><summary>How these results are measured</summary><p>Accuracy is clean successes divided by terminal attempts; failures and give-ups count once. In-progress attempts and replay are excluded. Solve time includes failures and excludes review. First-move samples exclude missing latencies; p90 uses the nearest rank. Themes overlap and repeated attempts are not independent. Wilson intervals are descriptive; small samples are uncertain. The first unseen test is not a pre-training baseline.</p></details>
+    <section className="insights-section" aria-labelledby="training-insights"><h2 id="training-insights">Training cycles</h2>{selectedCycles.length === 0 ? <p>No training history yet. Start a cycle and complete puzzles to see accuracy and timing.</p> : <CycleSet setName={selected.name} cycles={selectedCycles} onReviewPuzzle={onReviewPuzzle} />}</section>
+    <section className="insights-section" aria-labelledby="unseen-insights"><h2 id="unseen-insights">Unseen tests</h2>{groups.size === 0 ? <p>No unseen tests yet.</p> : [...groups.entries()].map(([policy, items]) => <TestGroup key={policy} setName={selected.name} policy={policy} tests={items} />)}</section>
+    </>}
   </main>;
 }
