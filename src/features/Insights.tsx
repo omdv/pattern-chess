@@ -100,7 +100,7 @@ function CycleSet({ setName, cycles, onReviewPuzzle }: { setName: string; cycles
     <h3>{setName}</h3>
     <CycleCharts cycles={ordered} />
     <PuzzleHeatmap cycles={ordered} onReviewPuzzle={onReviewPuzzle} />
-    <ThemeRatingHeatmap cycles={ordered} />
+    <ThemeRatingHeatmap cycles={ordered} onReviewPuzzle={onReviewPuzzle} />
     {ordered.map(cycle => <details key={cycle.id}><summary>Cycle {cycle.number} timing and samples{cycle.complete ? '' : ' (incomplete)'}</summary><MetricDetails metrics={summarizeAttempts(cycle.attempts)} /></details>)}
     <details className="insights-evidence"><summary>Puzzle-by-cycle matrix and histories</summary>
     {puzzles.size === 0 ? <p>No puzzle history yet.</p> : <><div className="insights-scroll" tabIndex={0} role="region" aria-label="Outcome and solution time by puzzle and cycle"><table><caption>Outcome and solution time by puzzle and cycle</caption><thead><tr><th scope="col">Puzzle</th>{ordered.map(c => <th scope="col" key={c.id}>Cycle {c.number}{c.complete ? '' : ' (incomplete)'}</th>)}</tr></thead><tbody>

@@ -26,3 +26,21 @@
 .puzzle-outcome-unattempted { background: color-mix(in srgb, var(--muted) 10%, transparent); }
 .puzzle-outcome-absent { background: transparent; border-style: dashed; }
 .puzzle-outcome-detail { position: fixed; z-index: 10; box-sizing: border-box; width: min(240px, calc(100vw - 16px)); padding: .6rem .75rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); color: var(--ink); font-size: .875rem; pointer-events: none; }
+
+.theme-plot-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .875rem; }
+.theme-plot-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.theme-plot-legend i { width: .75rem; height: .75rem; border-radius: 50%; border: 1px solid var(--line); }
+.theme-plot { width: 760px; }
+.theme-plot-row { display: flex; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.theme-plot-label { width: 160px; padding-right: .5rem; overflow-wrap: anywhere; }
+.theme-plot-track { width: 600px; position: relative; flex: none; background-image: linear-gradient(to right, color-mix(in srgb, var(--line) 65%, transparent) 1px, transparent 1px); background-size: 25% 100%; background-origin: content-box; padding-inline: 20px; }
+.insights button.theme-point { position: absolute; min-width: 0; min-height: 0; width: 18px; height: 18px; padding: 0; transform: translateX(-50%); border: 2px solid var(--paper); border-radius: 50%; cursor: pointer; }
+.theme-point-solved { background: var(--insight-success); }
+.theme-point-failed { background: var(--insight-failure); }
+.theme-point-unattempted { background: var(--muted); }
+.theme-plot-axis { display: flex; justify-content: space-between; margin: .3rem 20px 0 180px; font-size: .875rem; color: var(--muted); }
+.theme-plot-axis-title { text-align: center; padding-left: 160px; }
+.theme-plot-axis.is-single { justify-content: center; }
+.theme-point-details { position: fixed; z-index: 10; bottom: .75rem; right: .75rem; display: grid; gap: .2rem; width: min(280px, calc(100vw - 1.5rem)); max-height: min(60vh, 400px); overflow: auto; box-sizing: border-box; padding: .65rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--paper); color: var(--ink); font-size: .875rem; }
+.theme-plot-scroll-hint { display: none; font-size: .875rem; }
+@media (max-width: 850px) { .theme-plot-scroll-hint { display: block; } }

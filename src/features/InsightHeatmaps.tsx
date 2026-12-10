@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
-import { summarizeThemes } from '../domain/metrics';
-import type { ThemeMetrics } from '../domain/metrics';
+import { useMemo, useRef, useState } from 'react';
+import type { Puzzle } from '../domain/types';
 import type { InsightCycle, InsightsProps } from './Insights';
 import './insight-heatmaps.css';
 
@@ -60,46 +59,107 @@ export function PuzzleHeatmap({ cycles, onReviewPuzzle }: { cycles: InsightCycle
   </section>;
 }
 
-export function ThemeRatingHeatmap({ cycles }: { cycles: InsightCycle[] }) {
-  const { themes, bands, cells } = useMemo(() => {
-    const themes = new Set<string>();
-    const bands = new Set<number>();
-    const attemptsByBand = new Map<number, InsightCycle['attempts']>();
-    for (const cycle of cycles) {
-      for (const puzzle of cycle.puzzles) {
-        bands.add(Math.floor(puzzle.rating / 200) * 200);
-        for (const theme of puzzle.themes) themes.add(theme);
-      }
-      for (const attempt of cycle.attempts) {
-        const band = Math.floor(attempt.puzzle.rating / 200) * 200;
-        bands.add(band);
-        for (const theme of attempt.puzzle.themes) themes.add(theme);
-        const group = attemptsByBand.get(band) ?? [];
-        group.push(attempt);
-        attemptsByBand.set(band, group);
-      }
-    }
-    const cells = new Map<number, Map<string, ThemeMetrics>>();
-    for (const [band, attempts] of attemptsByBand) {
-      cells.set(band, new Map(summarizeThemes(attempts).map(item => [item.theme, item])));
-    }
-    return { themes: [...themes].sort((a, b) => a.localeCompare(b)), bands: [...bands].sort((a, b) => a - b), cells };
-  }, [cycles]);
+type PuzzleHistory = {
+  puzzle: Puzzle;
+  cycles: { id: string; number: number; state: string; outcome: 'success' | 'failure' | null }[];
+  successes: number;
+  terminal: number;
+  best: 'solved' | 'failed' | 'unattempted';
+  latestCycleId: string | null;
+};
 
-  return <section className="insight-heatmap">
-    {themes.length === 0 || bands.length === 0 ? <p>No tagged puzzle data available.</p> : <div className="insight-heatmap-scroll" role="region" aria-label="Accuracy by theme and frozen rating band" tabIndex={0}>
-      <table className="insight-heatmap-table">
-        <caption>Terminal accuracy by theme and frozen rating band</caption>
-        <thead><tr><th scope="col">Theme</th>{bands.map(band => <th scope="col" key={band}>{band}–{band + 199}</th>)}</tr></thead>
-        <tbody>{themes.map(theme => <tr key={theme}><th scope="row">{theme}</th>{bands.map(band => {
-          const cell = cells.get(band)?.get(theme);
-          const available = cell && cell.accuracy !== null;
-          const level = available ? Math.min(4, Math.floor(cell.accuracy! * 5)) : 'unavailable';
-          return <td className={`insight-heatmap-cell insight-heatmap-level-${level}`} key={band}>{available
-            ? <span><strong>{(cell.accuracy! * 100).toFixed(1)}%</strong><br />{cell.successes}/{cell.attempts} successes<br />n={cell.attempts}; {cell.uniquePuzzles} unique puzzles</span>
-            : <span>Unavailable<br />n=0; 0 unique puzzles</span>}</td>;
-        })}</tr>)}</tbody>
-      </table>
-    </div>}
+function puzzleHistories(cycles: InsightCycle[]): PuzzleHistory[] {
+  const ordered = [...cycles].sort((a, b) => a.number - b.number);
+  const puzzles = new Map<string, Puzzle>();
+  for (const cycle of ordered) {
+    for (const puzzle of cycle.puzzles) puzzles.set(puzzle.id, puzzle);
+    for (const attempt of cycle.attempts) puzzles.set(attempt.puzzle.id, attempt.puzzle);
+  }
+  const histories = new Map([...puzzles].map(([id, puzzle]) => [id, {
+    puzzle, cycles: [], successes: 0, terminal: 0, best: 'unattempted', latestCycleId: null,
+  } as PuzzleHistory]));
+  for (const cycle of ordered) {
+    const members = new Set(cycle.puzzles.map(puzzle => puzzle.id));
+    const attempts = new Map(cycle.attempts.map(attempt => [attempt.puzzle.id, attempt]));
+    for (const [id, history] of histories) {
+      const attempt = attempts.get(id);
+      if (!attempt && !members.has(id)) continue;
+      const outcome = attempt?.outcome ?? null;
+      const state = attempt ? outcome === null ? 'In progress' : outcome === 'success' ? 'Success' : 'Failure' : 'Not attempted';
+      history.cycles.push({ id: cycle.id, number: cycle.number, state, outcome });
+      if (outcome !== null) {
+        history.terminal++;
+        history.successes += Number(outcome === 'success');
+        history.latestCycleId = cycle.id;
+      }
+    }
+  }
+  for (const history of histories.values()) history.best = history.successes ? 'solved' : history.terminal ? 'failed' : 'unattempted';
+  return [...histories.values()];
+}
+
+export function ThemeRatingHeatmap({ cycles, onReviewPuzzle }: { cycles: InsightCycle[]; onReviewPuzzle?: InsightsProps['onReviewPuzzle'] }) {
+  const [selected, setSelected] = useState<{ history: PuzzleHistory; theme: string; touch: boolean } | null>(null);
+  const touch = useRef(false);
+  const plot = useMemo(() => {
+    const histories = puzzleHistories(cycles).filter(item => item.puzzle.themes.length > 0);
+    const themes = [...new Set(histories.flatMap(item => item.puzzle.themes))].sort((a, b) => a.localeCompare(b));
+    const ratings = histories.map(item => item.puzzle.rating);
+    const min = Math.min(...ratings);
+    const max = Math.max(...ratings);
+    const x = (rating: number) => min === max ? 300 : 20 + (rating - min) / (max - min) * 560;
+    const rows = themes.map(theme => {
+      const laneEnds: number[] = [];
+      const points = histories.filter(item => item.puzzle.themes.includes(theme))
+        .sort((a, b) => a.puzzle.rating - b.puzzle.rating || a.puzzle.id.localeCompare(b.puzzle.id))
+        .map(history => {
+          const position = x(history.puzzle.rating);
+          let lane = laneEnds.findIndex(end => position - end >= 18);
+          if (lane < 0) lane = laneEnds.length;
+          laneEnds[lane] = position;
+          return { history, position, lane };
+        });
+      return { theme, points, height: Math.max(36, laneEnds.length * 18 + 8) };
+    });
+    return { rows, min, max };
+  }, [cycles]);
+  return <section className="insight-heatmap" onKeyDown={event => { if (event.key === 'Escape') setSelected(null); }}
+    onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setSelected(current => current?.touch ? current : null); }}>
+    <h4>Puzzles by theme and rating</h4>
+    {plot.rows.length === 0 ? <p>No tagged puzzle data available.</p> : <>
+      <div className="theme-plot-legend"><span><i className="theme-point-solved" />Solved</span><span><i className="theme-point-failed" />Failed</span><span><i className="theme-point-unattempted" />Unattempted</span></div>
+      <p className="theme-plot-scroll-hint">Scroll horizontally to see all ratings.</p>
+      <div className="insight-heatmap-scroll" role="region" aria-label="Puzzles by theme and rating" tabIndex={0}>
+        <div className="theme-plot">
+          {plot.rows.map(row => <div className="theme-plot-row" key={row.theme}>
+            <div className="theme-plot-label">{row.theme}</div>
+            <div className="theme-plot-track" style={{ height: row.height }}>
+              {row.points.map(({ history, position, lane }) => <button type="button" key={history.puzzle.id}
+                className={`theme-point theme-point-${history.best}`} style={{ left: position, top: lane * 18 + 4 }}
+                aria-label={`Puzzle ${history.puzzle.id}, ${row.theme}, rating ${history.puzzle.rating}, ${history.best}, ${history.successes} of ${history.terminal} solved`}
+                aria-describedby={selected?.history.puzzle.id === history.puzzle.id && selected.theme === row.theme && !selected.touch ? 'theme-point-details' : undefined}
+                onPointerDown={event => { touch.current = event.pointerType === 'touch'; }}
+                onMouseEnter={() => { if (!touch.current) setSelected({ history, theme: row.theme, touch: false }); }}
+                onFocus={() => { if (!touch.current) setSelected({ history, theme: row.theme, touch: false }); }}
+                onBlur={() => setSelected(current => current?.touch ? current : null)}
+                onClick={() => {
+                  if (touch.current) { touch.current = false; setSelected({ history, theme: row.theme, touch: true }); }
+                  else if (history.latestCycleId && onReviewPuzzle) onReviewPuzzle(history.puzzle, history.latestCycleId);
+                  else setSelected({ history, theme: row.theme, touch: false });
+                }} />)}
+            </div>
+          </div>)}
+          <div className={`theme-plot-axis${plot.min === plot.max ? ' is-single' : ''}`}>{(plot.min === plot.max ? [plot.min] : Array.from({ length: 5 }, (_, index) => Math.round(plot.min + (plot.max - plot.min) * index / 4))).map((value, index) => <span key={index}>{value}</span>)}</div>
+          <p className="theme-plot-axis-title">Puzzle rating</p>
+        </div>
+      </div>
+      {selected && <div id="theme-point-details" className={`theme-point-details${selected.touch ? ' is-touch' : ''}`} role={selected.touch ? 'region' : 'tooltip'} aria-label={selected.touch ? 'Puzzle details' : undefined}>
+        <strong>Puzzle {selected.history.puzzle.id}</strong>
+        <span>{selected.theme} · Rating {selected.history.puzzle.rating} · {selected.history.best}</span>
+        <span>Solved {selected.history.successes} / {selected.history.terminal}</span>
+        {selected.history.cycles.map(cycle => <span key={cycle.id}>Cycle {cycle.number}: {cycle.state}</span>)}
+        {selected.touch && <div>{selected.history.latestCycleId && onReviewPuzzle && <button type="button" onClick={() => onReviewPuzzle(selected.history.puzzle, selected.history.latestCycleId!)}>Review</button>} <button type="button" onClick={() => setSelected(null)}>Dismiss</button></div>}
+      </div>}
+    </>}
   </section>;
 }
